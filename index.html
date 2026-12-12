@@ -16,7 +16,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 <style>
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #ui{position:fixed;left:12px;top:12px;width:min(320px,calc(100% - 24px));background:var(--panel);border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;backdrop-filter:blur(8px)}
-#ui h1{font-size:17px;margin:0 0 2px;color:var(--gold);font-weight:600}
+#ui h1{font-size:17px;margin:0;color:var(--gold);font-weight:600}
+#ui #head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+#ui #head:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:8px}
+#chev{font-size:20px;color:var(--gold);transition:transform .2s}
+#ui.min{width:auto;padding:4px 14px}#ui.min #body{display:none}#ui.min #chev{transform:rotate(180deg)}
 #ui p{margin:0 0 8px;font-size:13px;color:#cfcac0}
 #ui label{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-top:8px}
 #ui input[type=range]{width:100%;accent-color:var(--gold);height:28px}
@@ -25,18 +29,18 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 #ui button[aria-pressed=true]{background:var(--gold);color:#111;border-color:var(--gold)}
 #ui button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #status{font-size:13px;margin-top:8px;color:#e9d48a;min-height:1.4em}
-#show{position:fixed;left:12px;top:12px;display:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #3a3a3a;background:var(--panel);color:var(--ink);font:inherit}
 .fold #ui{top:auto;bottom:12px}
 </style>
 <canvas id="c"></canvas>
 <div id="ui">
-  <h1>ISTAI seal hologram</h1>
+  <button id="head" aria-expanded="true" aria-controls="body"><h1>ISTAI seal hologram</h1><span id="chev" aria-hidden="true">▾</span></button>
+  <div id="body">
   <p>Move your head, or drag on the screen, and the seal holds its place in 3D. On iPhone Duo: turn the fold left to right and open it like a laptop.</p>
   <div class="row">
     <button id="mFlat" aria-pressed="true">Flat screen</button>
     <button id="mFold" aria-pressed="false">Duo fold</button>
   </div>
-  <div class="row"><button id="cam">Use camera</button><button id="hide">Hide</button></div>
+  <div class="row"><button id="cam">Use camera</button><button id="grid" aria-pressed="true">Grid on</button></div>
   <div id="status">Mouse / touch mode</div>
   <label for="diag">Screen diagonal <span id="diagV"></span></label>
   <input id="diag" type="range" min="5" max="32" step="0.1" value="14">
@@ -46,8 +50,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
   </div>
   <label for="fov">Webcam field of view <span id="fovV"></span></label>
   <input id="fov" type="range" min="40" max="100" step="1" value="60">
+  </div>
 </div>
-<button id="show">Controls</button>
 
 <script>
 {
@@ -121,7 +125,7 @@ function buildRoom(x0,x1,y0,y1,z0,z1,div){
 }
 
 /* ---------- state ---------- */
-const st={mode:'flat',diag:14,angle:105,fov:60,ptr:[0,0],face:null,ipd:0.063};
+const st={grid:true,mode:'flat',diag:14,angle:105,fov:60,ptr:[0,0],face:null,ipd:0.063};
 const DUO_DIAG=7.58; // iPhone Duo inner display, inches
 
 function layout(){
@@ -176,7 +180,7 @@ function frame(now){
     gl.viewport(...v.vp);gl.scissor(...v.vp);
     gl.uniformMatrix4fv(loc.vp,false,m);
     gl.uniformMatrix4fv(loc.m,false,scale(1));
-    gl.bindVertexArray(room.vao);gl.drawArrays(gl.LINES,0,room.count);
+    if(st.grid){gl.bindVertexArray(room.vao);gl.drawArrays(gl.LINES,0,room.count);}
     gl.uniformMatrix4fv(loc.m,false,sealM);
     gl.bindVertexArray(seal.vao);gl.drawArrays(gl.TRIANGLES,0,seal.count);
   }
@@ -198,8 +202,14 @@ const showVals=()=>{$('diagV').textContent=st.diag.toFixed(1)+' in';$('angV').te
 $('diag').oninput=e=>{st.diag=+e.target.value;showVals();};
 $('ang').oninput=e=>{st.angle=+e.target.value;showVals();};
 $('fov').oninput=e=>{st.fov=+e.target.value;showVals();};
-$('hide').onclick=()=>{$('ui').style.display='none';$('show').style.display='block';};
-$('show').onclick=()=>{$('ui').style.display='';$('show').style.display='none';};
+const store=(k,v)=>{try{localStorage.setItem('istai-holo-'+k,v)}catch{}};
+const recall=k=>{try{return localStorage.getItem('istai-holo-'+k)}catch{return null}};
+const setGrid=on=>{st.grid=on;$('grid').setAttribute('aria-pressed',on);$('grid').textContent=on?'Grid on':'Grid off';store('grid',on?'1':'0');};
+const setMin=min=>{$('ui').classList.toggle('min',min);$('head').setAttribute('aria-expanded',!min);store('min',min?'1':'0');};
+$('grid').onclick=()=>setGrid(!st.grid);
+$('head').onclick=()=>setMin(!$('ui').classList.contains('min'));
+if(recall('grid')==='0')setGrid(false);
+if(recall('min')==='1')setMin(true);
 showVals();
 // Phones (touch screens) start in fold mode: the audience is iPhone Duo owners.
 try{if(matchMedia('(pointer:coarse)').matches)setMode('fold');}catch{}
