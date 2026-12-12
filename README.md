@@ -2,7 +2,7 @@
 
 A 3D ISTAI seal that appears to stand in the fold of an **iPhone Duo**.
 
-**Open it:** https://nickfury87.github.io/istai-hologram/
+**Open it:** https://nickfury87.github.io/Istai-hologram/
 
 1. Turn the phone so the fold runs left to right, then open it like a laptop on a table.
 2. Tap **Use camera** and allow access. Your eyes are tracked on the phone; no video leaves it.
